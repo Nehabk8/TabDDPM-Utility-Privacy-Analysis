@@ -1,0 +1,16 @@
+dataset,method,metric,mean,std,count,evaluator,source,source_file
+churn2,Real,macro_f1,0.7403,0.0086,10,CatBoost,Published repository,tab-ddpm/exp/churn2/ddpm_cb_best/eval_catboost.json
+churn2,SMOTE,macro_f1,0.7432,0.0046,50,CatBoost,Published repository,tab-ddpm/exp/churn2/smote/eval_catboost.json
+churn2,TabDDPM,macro_f1,0.7548,0.0059,50,CatBoost,Published repository,tab-ddpm/exp/churn2/ddpm_cb_best/eval_catboost.json
+churn2,TVAE,macro_f1,0.7317,0.0057,50,CatBoost,Published repository,tab-ddpm/exp/churn2/tvae/eval_catboost.json
+churn2,CTAB-GAN+,macro_f1,0.7024,0.0118,50,CatBoost,Published repository,tab-ddpm/exp/churn2/ctabgan-plus/eval_catboost.json
+adult,Real,macro_f1,0.8152,0.0017,10,CatBoost,Published repository,tab-ddpm/exp/adult/ddpm_cb_best/eval_catboost.json
+adult,SMOTE,macro_f1,0.7912,0.0016,50,CatBoost,Published repository,tab-ddpm/exp/adult/smote/eval_catboost.json
+adult,TabDDPM,macro_f1,0.7951,0.0014,50,CatBoost,Published repository,tab-ddpm/exp/adult/ddpm_cb_best/eval_catboost.json
+adult,TVAE,macro_f1,0.781,0.0021,50,CatBoost,Published repository,tab-ddpm/exp/adult/tvae/eval_catboost.json
+adult,CTAB-GAN+,macro_f1,0.7724,0.003,50,CatBoost,Published repository,tab-ddpm/exp/adult/ctabgan-plus/eval_catboost.json
+california,Real,r2,0.8568,0.0013,10,CatBoost,Published repository,tab-ddpm/exp/california/ddpm_cb_best/eval_catboost.json
+california,SMOTE,r2,0.8397,0.0011,50,CatBoost,Published repository,tab-ddpm/exp/california/smote/eval_catboost.json
+california,TabDDPM,r2,0.8362,0.0015,50,CatBoost,Published repository,tab-ddpm/exp/california/ddpm_cb_best/eval_catboost.json
+california,TVAE,r2,0.7518,0.0012,50,CatBoost,Published repository,tab-ddpm/exp/california/tvae/eval_catboost.json
+california,CTAB-GAN+,r2,0.5247,0.0044,50,CatBoost,Published repository,tab-ddpm/exp/california/ctabgan-plus/eval_catboost.json
