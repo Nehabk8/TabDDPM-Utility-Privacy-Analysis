@@ -1,0 +1,2996 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TabDDPM Replication and Critique</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+<header>
+    <p class="course">CS6140 — Machine Learning | Fall 2026</p>
+
+    <h1>Replicating and Critiquing TabDDPM:
+        Utility and Privacy of Diffusion-Generated Tabular Data</h1>
+
+    <p>Neha Belavatha Krishnegowda</p>
+    <p>Northeastern University</p>
+</header>
+
+<nav>
+    <h2>Contents</h2>
+    <a href="#background">1. Prerequisite Knowledge</a>
+    <a href="#state-of-the-art">2. State of the Art</a>
+    <a href="#methodology">3. What the Paper Does</a>
+    <a href="#critique">4. Critical Evaluation</a>
+    <a href="#reproducibility">5. Reproducibility</a>
+    <a href="#results">6. Results and Graphs</a>
+    <a href="#conclusion">7. Conclusion</a>
+    <a href="#references">8. References</a>
+    <a href="#appendix">Appendix</a>
+</nav>
+
+<main>
+
+<section id="background">
+
+    <h2>1. Prerequisite Knowledge</h2>
+
+    <h3>1.1 Tabular Data</h3>
+
+    <ul>
+        <li>Rows represent individual observations, while columns represent variables.</li>
+        <li>Features can be numerical or categorical in nature.</li>
+        <li>Features may have heterogeneous probability distributions.</li>
+        <li>Marginal distributions describe individual variables, whereas joint distributions describe multiple variables together.</li>
+        <li>Preserving inter-column dependencies is important for realistic synthetic data generation.</li>
+    </ul>
+
+    <h3>1.2 Synthetic Data Generation</h3>
+
+    <ul>
+        <li>Learning the underlying probability distribution of real data.</li>
+        <li>Generating new artificial observations based on the original data distribution.</li>
+        <li>Applications include data sharing, data augmentation and working with sensitive datasets.</li>
+        <li>Fidelity, utility and privacy are important evaluation criteria.</li>
+        <li>Learning data distributions rather than memorizing individual records.</li>
+    </ul>
+
+    <h3>1.3 Diffusion Models</h3>
+
+    <ul>
+        <li><strong>Forward diffusion:</strong> Progressive corruption of original observations.</li>
+        <li><strong>Reverse diffusion:</strong> Learning to reverse the corruption process.</li>
+        <li><strong>Training:</strong> Learning the reverse process using corrupted training observations.</li>
+        <li><strong>Sampling:</strong> Applying the learned reverse process to generate new observations from noise.</li>
+    </ul>
+
+    <figure>
+        <p class="equation">
+            x<sub>0</sub> → x<sub>1</sub> → ... → x<sub>T</sub>
+        </p>
+        <figcaption>Forward diffusion: data to noise.</figcaption>
+    </figure>
+
+    <figure>
+        <p class="equation">
+            x<sub>T</sub> → x<sub>T−1</sub> → ... → x<sub>0</sub>
+        </p>
+        <figcaption>Reverse diffusion: noise to generated data.</figcaption>
+    </figure>
+
+    <h3>1.4 Gaussian and Multinomial Diffusion</h3>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Property</th>
+                <th>Gaussian Diffusion</th>
+                <th>Multinomial Diffusion</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>Feature type</td>
+                <td>Continuous numerical</td>
+                <td>Discrete categorical</td>
+            </tr>
+            <tr>
+                <td>Examples</td>
+                <td>Salary, age, account balance</td>
+                <td>Occupation, employment status</td>
+            </tr>
+            <tr>
+                <td>Forward process</td>
+                <td>Gaussian noise addition and signal attenuation</td>
+                <td>Probabilistic category corruption</td>
+            </tr>
+            <tr>
+                <td>Reverse process</td>
+                <td>Continuous denoising</td>
+                <td>Category reconstruction</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <p>
+        Direct Gaussian corruption does not preserve discrete category
+        representations. Categorical diffusion instead operates on
+        probability distributions over valid categories.
+    </p>
+
+    <h3>1.5 Utility and Privacy</h3>
+
+    <ul>
+        <li>Training predictive models on synthetic data and evaluating them on real test data.</li>
+        <li>Classification metrics: macro F1, accuracy and ROC-AUC.</li>
+        <li>Regression metrics: R², RMSE and MAE.</li>
+        <li>Distance to Closest Record (DCR) for proximity analysis.</li>
+        <li>The privacy–utility trade-off.</li>
+        <li>The distinction between proximity-based metrics and formal privacy guarantees.</li>
+    </ul>
+
+    <h3>1.6 Key Technical Definitions</h3>
+
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>Concept</th>
+                    <th>Definition</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>Marginal Distribution</td>
+                    <td>Probability distribution of an individual variable.</td>
+                </tr>
+                <tr>
+                    <td>Joint Distribution</td>
+                    <td>Probability distribution of multiple variables considered together.</td>
+                </tr>
+                <tr>
+                    <td>Fidelity</td>
+                    <td>Statistical similarity between synthetic and real data.</td>
+                </tr>
+                <tr>
+                    <td>Utility</td>
+                    <td>Effectiveness of synthetic data for downstream machine learning tasks.</td>
+                </tr>
+                <tr>
+                    <td>Privacy</td>
+                    <td>Protection against disclosure of sensitive individual information.</td>
+                </tr>
+                <tr>
+                    <td>Training</td>
+                    <td>Learning the reverse diffusion process from corrupted training observations.</td>
+                </tr>
+                <tr>
+                    <td>Sampling</td>
+                    <td>Generating new observations using the learned reverse diffusion process.</td>
+                </tr>
+                <tr>
+                    <td>Gaussian Diffusion</td>
+                    <td>Continuous corruption using Gaussian noise.</td>
+                </tr>
+                <tr>
+                    <td>Multinomial Diffusion</td>
+                    <td>Probabilistic corruption of discrete categorical variables.</td>
+                </tr>
+                <tr>
+                    <td>Classification Metrics</td>
+                    <td>Macro F1, accuracy and ROC-AUC.</td>
+                </tr>
+                <tr>
+                    <td>Regression Metrics</td>
+                    <td>R², RMSE and MAE.</td>
+                </tr>
+                <tr>
+                    <td>Distance to Closest Record (DCR)</td>
+                    <td>Minimum distance between a synthetic record and its nearest real reference record.</td>
+                </tr>
+                <tr>
+                    <td>Privacy–Utility Trade-off</td>
+                    <td>Balancing predictive usefulness with reduced disclosure risk.</td>
+                </tr>
+                <tr>
+                    <td>DCR Limitation</td>
+                    <td>Record proximity is an empirical indicator, not a formal privacy guarantee.</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <h3>1.7 Distance to Closest Record</h3>
+
+    <figure>
+        <p class="equation">
+            DCR(s) =
+            min<sub>r ∈ D<sub>train</sub></sub>
+            ‖s − r‖<sub>2</sub>
+        </p>
+    </figure>
+
+    <ul>
+        <li><strong>s:</strong> Synthetic record.</li>
+        <li><strong>r:</strong> Real training record.</li>
+        <li><strong>D<sub>train</sub>:</strong> Real training dataset.</li>
+        <li><strong>‖·‖<sub>2</sub>:</strong> Euclidean distance in the chosen feature space.</li>
+    </ul>
+
+    <p>
+        <small>
+            Primary reference:
+            <a href="#ref-tabddpm">Kotelnikov et al. (2023)</a>.
+        </small>
+    </p>
+
+</section>
+
+
+<section id="state-of-the-art">
+
+    <h2>2. State of the Art</h2>
+
+    <h3>2.1 Interpolation-Based Approaches</h3>
+
+    <ul>
+        <li>Generation through interpolation between existing observations.</li>
+        <li>Nearest-neighbor selection within a class.</li>
+        <li>SMOTE: originally developed for minority-class oversampling.</li>
+        <li>SMOTENC: adaptation for mixed numerical and categorical features.</li>
+    </ul>
+
+    <figure>
+        <p class="equation">
+            x<sub>new</sub> = x<sub>i</sub> +
+            λ(x<sub>j</sub> − x<sub>i</sub>),
+            &nbsp; λ ∈ [0, 1]
+        </p>
+        <figcaption>
+            Numerical interpolation between neighboring observations.
+            <a href="#ref-smote">Chawla et al. (2002)</a>.
+        </figcaption>
+    </figure>
+
+    <h3>2.2 GAN-Based Approaches</h3>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Component</th>
+                <th>Operation</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>Generator</td>
+                <td>Maps sampled noise and conditioning information to synthetic observations.</td>
+            </tr>
+            <tr>
+                <td>Discriminator</td>
+                <td>Distinguishes real observations from generated observations.</td>
+            </tr>
+            <tr>
+                <td>Adversarial Training</td>
+                <td>Joint optimization of competing generation and discrimination objectives.</td>
+            </tr>
+            <tr>
+                <td>CTGAN</td>
+                <td>Conditional generation, mode-specific normalization and training-by-sampling.</td>
+            </tr>
+            <tr>
+                <td>CTAB-GAN+</td>
+                <td>Enhanced feature encoding, Wasserstein loss with gradient penalty and downstream objectives.</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <p>
+        <small>
+            References:
+            <a href="#ref-ctgan">Xu et al. (2019)</a>;
+            <a href="#ref-ctabgan">Zhao et al. (2022)</a>.
+        </small>
+    </p>
+
+    <h3>2.3 VAE-Based Approaches</h3>
+
+    <ul>
+        <li>Encoder: maps observations to a probabilistic latent representation.</li>
+        <li>Latent space: regularized representation of the original data.</li>
+        <li>Decoder: reconstructs observations from latent representations.</li>
+        <li>Generation: sampling latent variables from a prior distribution.</li>
+        <li>TVAE: variational autoencoder adapted for tabular data.</li>
+    </ul>
+
+    <figure>
+        <p class="equation">
+            L<sub>VAE</sub> =
+            L<sub>reconstruction</sub> +
+            D<sub>KL</sub>(q<sub>φ</sub>(z|x) ‖ p(z))
+        </p>
+        <figcaption>
+            Simplified VAE objective expressed as a minimization problem.
+        </figcaption>
+    </figure>
+
+    <p>
+        <small>Reference: <a href="#ref-ctgan">Xu et al. (2019)</a>.</small>
+    </p>
+
+    <h3>2.4 Diffusion-Based Approaches</h3>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Method</th>
+                <th>Approach to Mixed-Type Data</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td><a href="#ref-tabddpm">TabDDPM</a></td>
+                <td>Gaussian and multinomial diffusion with a shared MLP denoiser.</td>
+            </tr>
+            <tr>
+                <td><a href="#ref-codi">CoDi</a></td>
+                <td>Separate continuous and discrete diffusion models conditioned on each other, with contrastive learning.</td>
+            </tr>
+            <tr>
+                <td><a href="#ref-tabsyn">TabSyn</a></td>
+                <td>VAE-based transformation into a unified continuous latent space, followed by score-based diffusion.</td>
+            </tr>
+            <tr>
+                <td><a href="#ref-tabdiff">TabDiff</a></td>
+                <td>Joint continuous-time diffusion with feature-specific learnable noise schedules and a transformer denoiser.</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <p>
+        CTGAN, TVAE and CTAB-GAN+ precede the original TabDDPM
+        publication. CoDi was published in 2023, while TabSyn and
+        TabDiff represent subsequent developments in tabular diffusion.
+    </p>
+
+    <h3>2.5 Comparison of Existing Approaches</h3>
+
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>Method</th>
+                    <th>Year</th>
+                    <th>Model Type</th>
+                    <th>Core Mechanism</th>
+                    <th>Strengths</th>
+                    <th>Limitations to Consider</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><a href="#ref-smote">SMOTE</a></td>
+                    <td>2002</td>
+                    <td>Interpolation</td>
+                    <td>Nearest-neighbor interpolation</td>
+                    <td>No deep generative training; simple baseline</td>
+                    <td>Dependence on existing observations and neighborhood geometry</td>
+                </tr>
+                <tr>
+                    <td><a href="#ref-ctgan">CTGAN</a></td>
+                    <td>2019</td>
+                    <td>GAN</td>
+                    <td>Conditional adversarial generation</td>
+                    <td>Mixed feature handling and categorical imbalance treatment</td>
+                    <td>Adversarial optimization and potential mode collapse</td>
+                </tr>
+                <tr>
+                    <td><a href="#ref-ctgan">TVAE</a></td>
+                    <td>2019</td>
+                    <td>VAE</td>
+                    <td>Probabilistic latent representation</td>
+                    <td>Direct reconstruction-based training and latent sampling</td>
+                    <td>Dependence on representation and reconstruction quality</td>
+                </tr>
+                <tr>
+                    <td><a href="#ref-ctabgan">CTAB-GAN+</a></td>
+                    <td>2022 preprint</td>
+                    <td>GAN</td>
+                    <td>Enhanced conditional generation</td>
+                    <td>Improved feature encoding, downstream losses and DP variants</td>
+                    <td>Additional objectives and privacy-budget-dependent utility</td>
+                </tr>
+                <tr>
+                    <td><a href="#ref-tabddpm">TabDDPM</a></td>
+                    <td>2023</td>
+                    <td>Diffusion</td>
+                    <td>Gaussian and multinomial diffusion</td>
+                    <td>Mixed-type generation with a shared denoising network</td>
+                    <td>Iterative sampling and preprocessing dependence</td>
+                </tr>
+                <tr>
+                    <td><a href="#ref-codi">CoDi</a></td>
+                    <td>2023</td>
+                    <td>Diffusion</td>
+                    <td>Co-evolving diffusion networks</td>
+                    <td>Separate treatment of feature types with cross-conditioning</td>
+                    <td>Multiple networks and contrastive training</td>
+                </tr>
+                <tr>
+                    <td><a href="#ref-tabsyn">TabSyn</a></td>
+                    <td>2024</td>
+                    <td>Latent Diffusion</td>
+                    <td>VAE and score-based diffusion</td>
+                    <td>Unified latent representation and fewer reported reverse steps</td>
+                    <td>Dependence on latent representation and decoder reconstruction</td>
+                </tr>
+                <tr>
+                    <td><a href="#ref-tabdiff">TabDiff</a></td>
+                    <td>2025</td>
+                    <td>Diffusion</td>
+                    <td>Feature-wise learnable continuous-time diffusion</td>
+                    <td>Feature-specific corruption schedules and joint modeling</td>
+                    <td>More elaborate diffusion and transformer architecture</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+</section>
+
+
+<section id="methodology">
+
+    <h2>3. What the Paper Does</h2>
+
+    <h3>3.1 Research Problem and Contributions</h3>
+
+    <ul>
+        <li>Application of denoising diffusion probabilistic models to heterogeneous tabular data.</li>
+        <li>Separate probabilistic corruption mechanisms for numerical and categorical features.</li>
+        <li>A shared neural network for the reverse diffusion processes.</li>
+        <li>Evaluation against GAN, VAE, interpolation and real-data baselines.</li>
+        <li>Investigation of downstream utility and proximity to original training records.</li>
+    </ul>
+
+    <h3>3.2 Data Preprocessing</h3>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Feature Type</th>
+                <th>Preprocessing</th>
+                <th>Diffusion Process</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>Numerical</td>
+                <td>Quantile transformation toward a Gaussian distribution</td>
+                <td>Gaussian diffusion</td>
+            </tr>
+            <tr>
+                <td>Categorical</td>
+                <td>One-hot representation</td>
+                <td>Multinomial diffusion</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <h3>3.3 Model Architecture</h3>
+
+    <figure>
+        <svg viewBox="0 0 800 540"
+             xmlns="http://www.w3.org/2000/svg"
+             role="img"
+             aria-label="Simplified TabDDPM architecture"
+             style="width:100%; max-width:800px; height:auto;">
+
+            <defs>
+                <marker id="arrow"
+                        markerWidth="10"
+                        markerHeight="10"
+                        refX="9"
+                        refY="3"
+                        orient="auto">
+                    <path d="M0,0 L9,3 L0,6 Z" fill="#93465b"/>
+                </marker>
+            </defs>
+
+            <rect x="250" y="15" width="300" height="55"
+                  rx="8" fill="#70243b"/>
+
+            <text x="400" y="48" text-anchor="middle"
+                  fill="white" font-size="18">
+                Original Tabular Data
+            </text>
+
+            <path d="M400 70 V90 H200 V110"
+                  stroke="#93465b" stroke-width="2"
+                  fill="none" marker-end="url(#arrow)"/>
+
+            <path d="M400 90 H600 V110"
+                  stroke="#93465b" stroke-width="2"
+                  fill="none" marker-end="url(#arrow)"/>
+
+            <rect x="60" y="110" width="280" height="55"
+                  rx="6" fill="#f1e4e4" stroke="#93465b"/>
+
+            <rect x="460" y="110" width="280" height="55"
+                  rx="6" fill="#f1e4e4" stroke="#93465b"/>
+
+            <text x="200" y="143" text-anchor="middle"
+                  font-size="16" fill="#70243b">
+                Numerical Features
+            </text>
+
+            <text x="600" y="143" text-anchor="middle"
+                  font-size="16" fill="#70243b">
+                Categorical Features
+            </text>
+
+            <path d="M200 165 V195" stroke="#93465b"
+                  stroke-width="2" marker-end="url(#arrow)"/>
+
+            <path d="M600 165 V195" stroke="#93465b"
+                  stroke-width="2" marker-end="url(#arrow)"/>
+
+            <rect x="60" y="195" width="280" height="55"
+                  rx="6" fill="#fffdf9" stroke="#93465b"/>
+
+            <rect x="460" y="195" width="280" height="55"
+                  rx="6" fill="#fffdf9" stroke="#93465b"/>
+
+            <text x="200" y="228" text-anchor="middle"
+                  font-size="16" fill="#302b2d">
+                Quantile Transformation
+            </text>
+
+            <text x="600" y="228" text-anchor="middle"
+                  font-size="16" fill="#302b2d">
+                One-Hot Representation
+            </text>
+
+            <path d="M200 250 V280" stroke="#93465b"
+                  stroke-width="2" marker-end="url(#arrow)"/>
+
+            <path d="M600 250 V280" stroke="#93465b"
+                  stroke-width="2" marker-end="url(#arrow)"/>
+
+            <rect x="60" y="280" width="280" height="55"
+                  rx="6" fill="#f1e4e4" stroke="#93465b"/>
+
+            <rect x="460" y="280" width="280" height="55"
+                  rx="6" fill="#f1e4e4" stroke="#93465b"/>
+
+            <text x="200" y="313" text-anchor="middle"
+                  font-size="16" fill="#70243b">
+                Gaussian Diffusion
+            </text>
+
+            <text x="600" y="313" text-anchor="middle"
+                  font-size="16" fill="#70243b">
+                Multinomial Diffusion
+            </text>
+
+            <path d="M200 335 V360 H400 V385"
+                  stroke="#93465b" stroke-width="2"
+                  fill="none" marker-end="url(#arrow)"/>
+
+            <path d="M600 335 V360 H400"
+                  stroke="#93465b" stroke-width="2"
+                  fill="none"/>
+
+            <rect x="200" y="385" width="400" height="65"
+                  rx="7" fill="#70243b"/>
+
+            <text x="400" y="412" text-anchor="middle"
+                  fill="white" font-size="18">
+                Shared MLP Denoiser
+            </text>
+
+            <text x="400" y="435" text-anchor="middle"
+                  fill="white" font-size="13">
+                Timestep and optional class conditioning
+            </text>
+
+            <path d="M400 450 V480" stroke="#93465b"
+                  stroke-width="2" marker-end="url(#arrow)"/>
+
+            <rect x="200" y="480" width="400" height="50"
+                  rx="6" fill="#fffdf9" stroke="#93465b"/>
+
+            <text x="400" y="510" text-anchor="middle"
+                  font-size="16" fill="#70243b">
+                Combined Diffusion Training Objective
+            </text>
+
+        </svg>
+
+        <figcaption>
+            Simplified TabDDPM training architecture, based on
+            <a href="#ref-tabddpm">Kotelnikov et al. (2023)</a>.
+        </figcaption>
+    </figure>
+
+    <h3>3.4 Gaussian Diffusion</h3>
+
+    <figure>
+        <p class="equation">
+            q(x<sub>t</sub> | x<sub>t−1</sub>) =
+            N(√(1−β<sub>t</sub>)x<sub>t−1</sub>,
+            β<sub>t</sub>I)
+        </p>
+        <figcaption>Gaussian forward transition.</figcaption>
+    </figure>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Symbol</th>
+                <th>Meaning</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>x<sub>t</sub></td>
+                <td>Corrupted numerical observation at timestep t</td>
+            </tr>
+            <tr>
+                <td>β<sub>t</sub></td>
+                <td>Noise variance schedule at timestep t</td>
+            </tr>
+            <tr>
+                <td>I</td>
+                <td>Identity matrix</td>
+            </tr>
+            <tr>
+                <td>N</td>
+                <td>Gaussian probability distribution</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <figure>
+        <p class="equation">
+            α<sub>t</sub> = 1 − β<sub>t</sub>
+        </p>
+        <p class="equation">
+            ᾱ<sub>t</sub> = ∏<sub>j=1</sub><sup>t</sup> α<sub>j</sub>
+        </p>
+        <p class="equation">
+            x<sub>t</sub> =
+            √ᾱ<sub>t</sub> x<sub>0</sub> +
+            √(1−ᾱ<sub>t</sub>) ε
+        </p>
+        <figcaption>
+            Direct corruption of a clean numerical observation,
+            where ε is standard Gaussian noise.
+        </figcaption>
+    </figure>
+
+    <figure>
+        <p class="equation">
+            L<sub>simple</sub> =
+            E[‖ε − ε<sub>θ</sub>(x<sub>t</sub>, t)‖<sub>2</sub><sup>2</sup>]
+        </p>
+        <figcaption>
+            Gaussian noise prediction objective.
+        </figcaption>
+    </figure>
+
+    <h3>3.5 Multinomial Diffusion</h3>
+
+    <figure>
+        <p class="equation">
+            q(x<sub>t</sub> | x<sub>t−1</sub>) =
+            Cat((1−β<sub>t</sub>)x<sub>t−1</sub>
+            + (β<sub>t</sub>/K)1)
+        </p>
+        <figcaption>Categorical forward diffusion transition.</figcaption>
+    </figure>
+
+    <ul>
+        <li><strong>Cat:</strong> Categorical probability distribution.</li>
+        <li><strong>K:</strong> Number of possible categories for the feature.</li>
+        <li><strong>1:</strong> Vector of ones with K entries.</li>
+        <li><strong>β<sub>t</sub>:</strong> Controls the transition toward a uniform categorical distribution.</li>
+        <li><strong>x<sub>t−1</sub>:</strong> One-hot categorical state before the transition.</li>
+    </ul>
+
+    <h3>3.6 Denoising Network and Training Objective</h3>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Component</th>
+                <th>Function</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>Shared MLP</td>
+                <td>Joint processing of corrupted numerical and categorical features.</td>
+            </tr>
+            <tr>
+                <td>Timestep conditioning</td>
+                <td>Provides information about the current corruption level.</td>
+            </tr>
+            <tr>
+                <td>Class conditioning</td>
+                <td>Conditions generation on target classes for classification datasets.</td>
+            </tr>
+            <tr>
+                <td>Numerical output</td>
+                <td>Gaussian noise estimation.</td>
+            </tr>
+            <tr>
+                <td>Categorical output</td>
+                <td>Parameters for categorical reconstruction and reverse transitions.</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <figure>
+        <p class="equation">
+            L<sub>TabDDPM</sub> =
+            L<sub>Gaussian</sub> +
+            (1/C) ∑<sub>i=1</sub><sup>C</sup>
+            L<sub>categorical,i</sub>
+        </p>
+        <figcaption>
+            Combined training objective. C is the number of categorical
+            features. The categorical term is omitted for numerical-only data.
+        </figcaption>
+    </figure>
+
+    <h3>3.7 Training and Synthetic Data Generation</h3>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Stage</th>
+                <th>Operation</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>1. Preprocessing</td>
+                <td>Transform numerical features and represent categorical features.</td>
+            </tr>
+            <tr>
+                <td>2. Forward corruption</td>
+                <td>Apply the appropriate diffusion transition at sampled timesteps.</td>
+            </tr>
+            <tr>
+                <td>3. Neural network training</td>
+                <td>Optimize numerical and categorical reverse-process objectives.</td>
+            </tr>
+            <tr>
+                <td>4. Initialization</td>
+                <td>Sample Gaussian numerical noise and categorical states from their initial distributions.</td>
+            </tr>
+            <tr>
+                <td>5. Reverse diffusion</td>
+                <td>Iteratively generate denoised observations.</td>
+            </tr>
+            <tr>
+                <td>6. Postprocessing</td>
+                <td>Recover the original tabular feature representation.</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <h3>3.8 Original Evaluation Methodology</h3>
+
+    <ul>
+        <li>Train downstream predictive models using synthetic observations.</li>
+        <li>Evaluate predictive performance using real held-out test data.</li>
+        <li>Compare diffusion-generated data against real-data, SMOTE, TVAE and CTAB-GAN+ baselines.</li>
+        <li>Use classification and regression benchmarks.</li>
+        <li>Use DCR to assess proximity to original training records.</li>
+    </ul>
+
+    <p>
+        <small>
+            Reference: <a href="#ref-tabddpm">Kotelnikov et al. (2023)</a>,
+            Sections 3–5.
+        </small>
+    </p>
+
+</section>
+
+
+<section id="critique">
+
+    <h2>4. Critical Evaluation</h2>
+
+    <h3>4.1 Component-Level Evaluation</h3>
+
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>Component</th>
+                    <th>Definition / Operation</th>
+                    <th>Intended Role</th>
+                    <th>What Is Attractive</th>
+                    <th>Main Caveat</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>Quantile Transformation</td>
+                    <td>Numerical distribution transformation</td>
+                    <td>Provide a suitable numerical representation</td>
+                    <td>Accommodates heterogeneous numerical distributions</td>
+                    <td>Dependence on fitted empirical quantiles and tail representation</td>
+                </tr>
+                <tr>
+                    <td>One-Hot Encoding</td>
+                    <td>Discrete category representation</td>
+                    <td>Represent categorical variables</td>
+                    <td>No artificial ordinal relationship between categories</td>
+                    <td>Representation size increases with cardinality</td>
+                </tr>
+                <tr>
+                    <td>Gaussian Diffusion</td>
+                    <td>Continuous probabilistic corruption</td>
+                    <td>Model numerical features</td>
+                    <td>Established continuous denoising formulation</td>
+                    <td>Multiple reverse sampling steps</td>
+                </tr>
+                <tr>
+                    <td>Multinomial Diffusion</td>
+                    <td>Discrete probabilistic corruption</td>
+                    <td>Model categorical features</td>
+                    <td>Operates on valid categorical states</td>
+                    <td>High-cardinality categorical representations</td>
+                </tr>
+                <tr>
+                    <td>Shared MLP</td>
+                    <td>Joint denoising network</td>
+                    <td>Capture numerical and categorical dependencies</td>
+                    <td>Single neural architecture for mixed-type generation</td>
+                    <td>Capacity and representation choices affect complex interactions</td>
+                </tr>
+                <tr>
+                    <td>Combined Loss</td>
+                    <td>Numerical MSE and averaged categorical objectives</td>
+                    <td>Optimize both feature types jointly</td>
+                    <td>Unified training objective</td>
+                    <td>Relative contributions of different loss components</td>
+                </tr>
+                <tr>
+                    <td>Machine Learning Utility</td>
+                    <td>Predictive evaluation on real test observations</td>
+                    <td>Measure practical usefulness</td>
+                    <td>Direct connection to downstream tasks</td>
+                    <td>Evaluator, hyperparameter and task dependence</td>
+                </tr>
+                <tr>
+                    <td>DCR</td>
+                    <td>Nearest-record distance</td>
+                    <td>Measure record proximity</td>
+                    <td>Simple and interpretable empirical diagnostic</td>
+                    <td>No formal privacy guarantee; sensitive to scaling and reference size</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <h3>4.2 Utility and Experimental Variability</h3>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Dataset</th>
+                <th>SMOTE</th>
+                <th>TabDDPM</th>
+                <th>TabDDPM − SMOTE</th>
+                <th>Higher Mean</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>Churn</td>
+                <td>0.752293</td>
+                <td>0.748037</td>
+                <td>−0.004256</td>
+                <td>SMOTE</td>
+            </tr>
+            <tr>
+                <td>Adult</td>
+                <td>0.794404</td>
+                <td>0.794735</td>
+                <td>+0.000331</td>
+                <td>TabDDPM</td>
+            </tr>
+            <tr>
+                <td>California Housing</td>
+                <td>0.827876</td>
+                <td>0.823320</td>
+                <td>−0.004556</td>
+                <td>SMOTE</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <ul>
+        <li>Training seeds, sampling seeds and evaluator seeds represent different sources of variability.</li>
+        <li>Three independently trained generators are available for Churn.</li>
+        <li>Adult and California Housing each use one trained generator.</li>
+        <li>The reported standard deviations are descriptive statistics, not confidence intervals.</li>
+        <li>No formal statistical significance test was performed.</li>
+    </ul>
+
+    <h3>4.3 Privacy Evaluation Limitations</h3>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Consideration</th>
+                <th>Implication</th>
+                <th>Experimental Treatment</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>Reference dataset size</td>
+                <td>Larger reference sets can provide more opportunities for close matches.</td>
+                <td>Equal-sized training and holdout references.</td>
+            </tr>
+            <tr>
+                <td>Numerical feature scale</td>
+                <td>Large-scale features can dominate Euclidean distance.</td>
+                <td>Training-fitted MinMax scaling.</td>
+            </tr>
+            <tr>
+                <td>Categorical representation</td>
+                <td>Encoding affects distance geometry.</td>
+                <td>Training-fitted one-hot encoding.</td>
+            </tr>
+            <tr>
+                <td>Target information</td>
+                <td>Feature proximity does not directly measure target disclosure.</td>
+                <td>Target variables excluded from DCR.</td>
+            </tr>
+            <tr>
+                <td>Exact feature matches</td>
+                <td>Near-zero distances do not necessarily identify full original records.</td>
+                <td>Threshold of 10<sup>−10</sup> in transformed feature space.</td>
+            </tr>
+            <tr>
+                <td>Formal privacy</td>
+                <td>DCR alone cannot certify resistance to membership inference.</td>
+                <td>Empirical proximity analysis only.</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <h3>4.4 Computational Complexity and Scalability</h3>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Aspect</th>
+                <th>Observed Experimental Configuration</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>Generator training</td>
+                <td>30,000 steps per generator</td>
+            </tr>
+            <tr>
+                <td>Reverse diffusion</td>
+                <td>100 timesteps for Churn and Adult; 1,000 for California Housing</td>
+            </tr>
+            <tr>
+                <td>Largest synthetic dataset</td>
+                <td>216,000 Adult records per sampling run</td>
+            </tr>
+            <tr>
+                <td>Memory management</td>
+                <td>Local sampling batch size reduced to 2,000</td>
+            </tr>
+            <tr>
+                <td>Independent generator coverage</td>
+                <td>Three Churn generators and one generator for each remaining dataset</td>
+            </tr>
+            <tr>
+                <td>Larger benchmark coverage</td>
+                <td>News and Diabetes were not independently evaluated</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <h3>4.5 Comparison With Other Research</h3>
+
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>Method</th>
+                    <th>Architecture</th>
+                    <th>Difference From TabDDPM</th>
+                    <th>Evaluation in This Project</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>CTGAN / TVAE</td>
+                    <td>Adversarial generation / variational autoencoding</td>
+                    <td>No iterative mixed-type diffusion process</td>
+                    <td>Published TVAE benchmark and conceptual comparison</td>
+                </tr>
+                <tr>
+                    <td>CTAB-GAN+</td>
+                    <td>Enhanced conditional GAN</td>
+                    <td>Adversarial objectives and optional differential privacy training</td>
+                    <td>Published benchmark and conceptual comparison</td>
+                </tr>
+                <tr>
+                    <td>CoDi</td>
+                    <td>Mutually conditioned diffusion networks</td>
+                    <td>Separate denoising models linked through conditioning and contrastive learning</td>
+                    <td>Conceptual comparison</td>
+                </tr>
+                <tr>
+                    <td>TabSyn</td>
+                    <td>Continuous latent-space diffusion</td>
+                    <td>Transforms mixed features into a unified continuous representation before diffusion</td>
+                    <td>Conceptual comparison and matched-reference privacy methodology</td>
+                </tr>
+                <tr>
+                    <td>TabDiff</td>
+                    <td>Feature-specific continuous-time diffusion</td>
+                    <td>Learnable feature-wise schedules and transformer denoising</td>
+                    <td>Conceptual comparison and matched-reference privacy methodology</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <p>
+        <small>
+            The architectural comparisons are based on the cited papers.
+            CoDi, TabSyn and TabDiff were not independently trained in this project.
+            Results obtained under different evaluation protocols are not treated
+            as directly equivalent.
+        </small>
+    </p>
+
+</section>
+
+
+<section id="reproducibility">
+
+    <h2>5. Reproducibility</h2>
+
+    <h3>5.1 Experimental Environment</h3>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Environment</th>
+                <th>Purpose</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>Google Colab — NVIDIA T4</td>
+                <td>Initial replication and smoke testing</td>
+            </tr>
+            <tr>
+                <td>RunPod — NVIDIA A5000</td>
+                <td>Independent Churn generator training</td>
+            </tr>
+            <tr>
+                <td>Apple Silicon — MPS</td>
+                <td>Local generator training and synthetic sampling</td>
+            </tr>
+            <tr>
+                <td>CPU</td>
+                <td>Downstream evaluation, SMOTE, DCR and plotting</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <h3>5.2 Datasets</h3>
+
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>Dataset</th>
+                    <th>Task</th>
+                    <th>Training</th>
+                    <th>Validation</th>
+                    <th>Test</th>
+                    <th>Numerical Features</th>
+                    <th>Categorical Features</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>Churn Modeling</td>
+                    <td>Classification</td>
+                    <td>6,400</td>
+                    <td>1,600</td>
+                    <td>2,000</td>
+                    <td>7</td>
+                    <td>4</td>
+                </tr>
+                <tr>
+                    <td>Adult</td>
+                    <td>Classification</td>
+                    <td>26,048</td>
+                    <td>6,513</td>
+                    <td>16,281</td>
+                    <td>6</td>
+                    <td>8</td>
+                </tr>
+                <tr>
+                    <td>California Housing</td>
+                    <td>Regression</td>
+                    <td>13,209</td>
+                    <td>3,303</td>
+                    <td>4,128</td>
+                    <td>8</td>
+                    <td>0</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <h3>5.3 Experimental Configuration</h3>
+
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>Dataset</th>
+                    <th>Generator Seeds</th>
+                    <th>Sampling Seeds</th>
+                    <th>Evaluation Seeds</th>
+                    <th>Synthetic Records per Sample</th>
+                    <th>Training Steps</th>
+                    <th>Diffusion Timesteps</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>Churn</td>
+                    <td>0, 1, 2</td>
+                    <td>0–4</td>
+                    <td>0–2</td>
+                    <td>26,000</td>
+                    <td>30,000</td>
+                    <td>100</td>
+                </tr>
+                <tr>
+                    <td>Adult</td>
+                    <td>0</td>
+                    <td>0–4</td>
+                    <td>0–2</td>
+                    <td>216,000</td>
+                    <td>30,000</td>
+                    <td>100</td>
+                </tr>
+                <tr>
+                    <td>California Housing</td>
+                    <td>0</td>
+                    <td>0–4</td>
+                    <td>0–2</td>
+                    <td>52,800</td>
+                    <td>30,000</td>
+                    <td>1,000</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <h3>5.4 Generator Hyperparameters</h3>
+
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>Parameter</th>
+                    <th>Churn</th>
+                    <th>Adult</th>
+                    <th>California Housing</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>Model type</td>
+                    <td>MLP</td>
+                    <td>MLP</td>
+                    <td>MLP</td>
+                </tr>
+                <tr>
+                    <td>Independent generators</td>
+                    <td>3</td>
+                    <td>1</td>
+                    <td>1</td>
+                </tr>
+                <tr>
+                    <td>Training steps</td>
+                    <td>30,000</td>
+                    <td>30,000</td>
+                    <td>30,000</td>
+                </tr>
+                <tr>
+                    <td>Training batch size</td>
+                    <td>4,096</td>
+                    <td>4,096</td>
+                    <td>4,096</td>
+                </tr>
+                <tr>
+                    <td>Learning rate</td>
+                    <td>0.000805709429</td>
+                    <td>0.002009941062</td>
+                    <td>0.001327599121</td>
+                </tr>
+                <tr>
+                    <td>MLP hidden layers</td>
+                    <td>512, 1024, 1024, 1024, 1024, 512</td>
+                    <td>256, 1024, 1024, 1024, 1024, 256</td>
+                    <td>512, 256, 256, 256, 256, 128</td>
+                </tr>
+                <tr>
+                    <td>Diffusion timesteps</td>
+                    <td>100</td>
+                    <td>100</td>
+                    <td>1,000</td>
+                </tr>
+                <tr>
+                    <td>Gaussian loss</td>
+                    <td>MSE</td>
+                    <td>MSE</td>
+                    <td>MSE</td>
+                </tr>
+                <tr>
+                    <td>Normalization</td>
+                    <td>Quantile</td>
+                    <td>Quantile</td>
+                    <td>Quantile</td>
+                </tr>
+                <tr>
+                    <td>Dropout</td>
+                    <td>0</td>
+                    <td>0</td>
+                    <td>0</td>
+                </tr>
+                <tr>
+                    <td>Weight decay</td>
+                    <td>0</td>
+                    <td>0</td>
+                    <td>0</td>
+                </tr>
+                <tr>
+                    <td>Class conditioning</td>
+                    <td>Yes</td>
+                    <td>Yes</td>
+                    <td>No</td>
+                </tr>
+                <tr>
+                    <td>Training device</td>
+                    <td>CUDA</td>
+                    <td>MPS</td>
+                    <td>MPS</td>
+                </tr>
+                <tr>
+                    <td>Saved configuration sampling batch size</td>
+                    <td>10,000</td>
+                    <td>10,000</td>
+                    <td>8,192</td>
+                </tr>
+                <tr>
+                    <td>Local sampling batch size override</td>
+                    <td>2,000</td>
+                    <td>2,000</td>
+                    <td>2,000</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <p>
+        <small>
+            Source: five saved TOML configuration files and
+            REPRODUCIBILITY.md.
+            Churn sampling seed 0 used CUDA-generated samples;
+            sampling seeds 1–4 used MPS.
+            Adult and California Housing samples were generated using MPS.
+        </small>
+    </p>
+
+    <h3>5.5 Implementation Challenges</h3>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Issue</th>
+                <th>Modification</th>
+                <th>Outcome</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>Legacy software dependencies</td>
+                <td>Compatibility modifications and recorded environment snapshot</td>
+                <td>Experimental execution completed; clean installation not verified</td>
+            </tr>
+            <tr>
+                <td>MPS compatibility</td>
+                <td>Local compatibility adjustments</td>
+                <td>Adult and California generators trained locally</td>
+            </tr>
+            <tr>
+                <td>Floating-point precision</td>
+                <td>Diffusion posterior variance converted to float32</td>
+                <td>Local diffusion execution completed</td>
+            </tr>
+            <tr>
+                <td>Sampling memory requirements</td>
+                <td>Local sampling batch size reduced to 2,000</td>
+                <td>Required synthetic datasets generated</td>
+            </tr>
+            <tr>
+                <td>Independent training seeds</td>
+                <td>Explicit generator seeds 0, 1 and 2</td>
+                <td>Three independently trained Churn generators</td>
+            </tr>
+            <tr>
+                <td>Downstream hyperparameter search</td>
+                <td>Fixed evaluator settings</td>
+                <td>Common downstream evaluation protocol</td>
+            </tr>
+            <tr>
+                <td>Baseline sample-size differences</td>
+                <td>Matched synthetic sample counts</td>
+                <td>Equal TabDDPM and SMOTE sample sizes within each dataset</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <h3>5.6 Downstream Machine Learning Evaluation</h3>
+
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>Parameter</th>
+                    <th>CatBoost</th>
+                    <th>XGBoost</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>Maximum iterations / estimators</td>
+                    <td>1,000</td>
+                    <td>500</td>
+                </tr>
+                <tr>
+                    <td>Learning rate</td>
+                    <td>0.03</td>
+                    <td>0.05</td>
+                </tr>
+                <tr>
+                    <td>Maximum depth</td>
+                    <td>6</td>
+                    <td>6</td>
+                </tr>
+                <tr>
+                    <td>Early stopping rounds</td>
+                    <td>50</td>
+                    <td>30</td>
+                </tr>
+                <tr>
+                    <td>Subsample</td>
+                    <td>Library default</td>
+                    <td>0.8</td>
+                </tr>
+                <tr>
+                    <td>Column subsample</td>
+                    <td>Library default</td>
+                    <td>0.8</td>
+                </tr>
+                <tr>
+                    <td>Tree method</td>
+                    <td>CatBoost default</td>
+                    <td>Histogram</td>
+                </tr>
+                <tr>
+                    <td>Categorical features</td>
+                    <td>Native CatBoost handling</td>
+                    <td>One-hot encoding fitted on synthetic training data</td>
+                </tr>
+                <tr>
+                    <td>Validation data</td>
+                    <td>Real validation set</td>
+                    <td>Real validation set</td>
+                </tr>
+                <tr>
+                    <td>Evaluation data</td>
+                    <td>Real test set</td>
+                    <td>Real test set</td>
+                </tr>
+                <tr>
+                    <td>Datasets</td>
+                    <td>Churn, Adult, California Housing</td>
+                    <td>Adult</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <h3>5.7 SMOTE Configuration</h3>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Dataset</th>
+                <th>Implementation</th>
+                <th>Nearest Neighbors</th>
+                <th>Synthetic Records</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>Churn</td>
+                <td>SMOTENC</td>
+                <td>6</td>
+                <td>26,000</td>
+            </tr>
+            <tr>
+                <td>Adult</td>
+                <td>SMOTENC</td>
+                <td>5</td>
+                <td>216,000</td>
+            </tr>
+            <tr>
+                <td>California Housing</td>
+                <td>Adapted regression SMOTE</td>
+                <td>8</td>
+                <td>52,800</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <ul>
+        <li>Numerical features scaled before nearest-neighbor interpolation.</li>
+        <li>Classification sample counts allocated proportionally to original class frequencies.</li>
+        <li>California Housing continuous targets included in the interpolation space.</li>
+        <li>Temporary regression classes constructed using the median target value.</li>
+        <li>Original real records removed from generated synthetic datasets.</li>
+        <li>Discrete numerical features restored according to the implementation's feature-value criterion.</li>
+    </ul>
+
+    <h3>5.8 Privacy Evaluation Protocol</h3>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Dataset</th>
+                <th>Full Training Reference</th>
+                <th>Matched Training Reference</th>
+                <th>Matched Holdout Reference</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>Churn</td>
+                <td>6,400</td>
+                <td>2,000</td>
+                <td>2,000</td>
+            </tr>
+            <tr>
+                <td>Adult</td>
+                <td>26,048</td>
+                <td>16,281</td>
+                <td>16,281</td>
+            </tr>
+            <tr>
+                <td>California Housing</td>
+                <td>13,209</td>
+                <td>4,128</td>
+                <td>4,128</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Parameter</th>
+                <th>Configuration</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>Numerical preprocessing</td>
+                <td>MinMaxScaler</td>
+            </tr>
+            <tr>
+                <td>Categorical preprocessing</td>
+                <td>OneHotEncoder with unknown categories ignored</td>
+            </tr>
+            <tr>
+                <td>Preprocessing fitted on</td>
+                <td>Real training data</td>
+            </tr>
+            <tr>
+                <td>Distance metric</td>
+                <td>Euclidean distance</td>
+            </tr>
+            <tr>
+                <td>Nearest neighbors</td>
+                <td>1</td>
+            </tr>
+            <tr>
+                <td>Target variable</td>
+                <td>Excluded from DCR</td>
+            </tr>
+            <tr>
+                <td>Reference selection seed</td>
+                <td>42</td>
+            </tr>
+            <tr>
+                <td>Reference selection</td>
+                <td>Without replacement; same indices across methods</td>
+            </tr>
+            <tr>
+                <td>Near-exact feature match threshold</td>
+                <td>Distance below 10<sup>−10</sup></td>
+            </tr>
+            <tr>
+                <td>Closer-to-training calculation</td>
+                <td>Training distance below holdout distance, excluding approximate ties</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <h3>5.9 Deviations From the Original Proposal</h3>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Planned</th>
+                <th>Actual Implementation</th>
+                <th>Implication</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>Tuned downstream evaluators</td>
+                <td>Fixed evaluator configurations</td>
+                <td>Original tuned evaluation protocol was not reproduced exactly.</td>
+            </tr>
+            <tr>
+                <td>TVAE and CTAB-GAN+ comparison</td>
+                <td>Published benchmark extraction</td>
+                <td>External results are separated from independent experimental results.</td>
+            </tr>
+            <tr>
+                <td>Adult matched holdout analysis</td>
+                <td>Extended to all three datasets</td>
+                <td>Additional proximity measurements for Churn and California Housing.</td>
+            </tr>
+            <tr>
+                <td>Original software environment</td>
+                <td>Compatibility modifications and multiple hardware environments</td>
+                <td>Software and hardware differences remain reproducibility factors.</td>
+            </tr>
+            <tr>
+                <td>Multiple Churn training seeds</td>
+                <td>Three independent generators</td>
+                <td>Descriptive training-seed variability measurements.</td>
+            </tr>
+        </tbody>
+    </table>
+
+   <h3>5.10 Code Availability and Functionality</h3>
+
+<p>
+    <a href="https://github.com/Nehabk8/TabDDPM-Utility-Privacy-Analysis"
+       target="_blank" rel="noopener noreferrer">
+        GitHub — TabDDPM Utility and Privacy Analysis
+    </a>
+</p>
+
+<p>
+    The repository contains experimental scripts, model
+    configurations, training logs, consolidated results,
+    figures and reproducibility documentation.
+</p>
+
+<p>
+    To regenerate all six figures, run the following command
+    from the repository root:
+</p>
+
+<pre><code>python3 code/local_final_plots.py</code></pre>
+
+<p>
+    Figure regeneration was successfully verified for all
+    six figures in both PNG and PDF formats without GPU
+    access or model retraining.
+</p>
+
+<p>
+    Full experimental reproduction requires the original
+    datasets and intermediate model artifacts. Complete
+    training and sampling commands are not included,
+    and clean environment installation has not been verified.
+</p>
+
+<p>
+    Repository access is currently private and requires
+    authorization.
+</p>
+
+</section>
+
+
+<section id="results">
+
+    <h2>6. Results and Graphs</h2>
+
+    <h3>6.1 Replication of Published Results</h3>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Dataset</th>
+                <th>Metric</th>
+                <th>Published</th>
+                <th>Reproduced</th>
+                <th>Difference</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>Churn</td>
+                <td>Macro F1</td>
+                <td>0.7548</td>
+                <td>0.7480</td>
+                <td>−0.0068</td>
+            </tr>
+            <tr>
+                <td>Adult</td>
+                <td>Macro F1</td>
+                <td>0.7951</td>
+                <td>0.7947</td>
+                <td>−0.0004</td>
+            </tr>
+            <tr>
+                <td>California Housing</td>
+                <td>R²</td>
+                <td>0.8362</td>
+                <td>0.8233</td>
+                <td>−0.0129</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <figure>
+        <img src="figures/01_published_vs_reproduced.png"
+             alt="Published versus reproduced predictive utility">
+
+        <figcaption>
+            Figure 1. Published and reproduced predictive utility across
+            Churn, Adult and California Housing.
+            Error bars represent standard deviations.
+        </figcaption>
+    </figure>
+
+    <h3>6.2 Published Benchmark Comparison</h3>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Method</th>
+                <th>Churn F1</th>
+                <th>Adult F1</th>
+                <th>California R²</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>Real Data</td>
+                <td>0.7403 ± 0.0086</td>
+                <td>0.8152 ± 0.0017</td>
+                <td>0.8568 ± 0.0013</td>
+            </tr>
+            <tr>
+                <td>SMOTE</td>
+                <td>0.7432 ± 0.0046</td>
+                <td>0.7912 ± 0.0016</td>
+                <td>0.8397 ± 0.0011</td>
+            </tr>
+            <tr>
+                <td>TVAE</td>
+                <td>0.7317 ± 0.0057</td>
+                <td>0.7810 ± 0.0021</td>
+                <td>0.7518 ± 0.0012</td>
+            </tr>
+            <tr>
+                <td>CTAB-GAN+</td>
+                <td>0.7024 ± 0.0118</td>
+                <td>0.7724 ± 0.0030</td>
+                <td>0.5247 ± 0.0044</td>
+            </tr>
+            <tr>
+                <td>TabDDPM</td>
+                <td>0.7548 ± 0.0059</td>
+                <td>0.7951 ± 0.0014</td>
+                <td>0.8362 ± 0.0015</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <p>
+        <small>
+            Source:
+            <a href="#ref-repository">Official TabDDPM repository</a>.
+            TVAE and CTAB-GAN+ were not independently retrained.
+        </small>
+    </p>
+
+    <h3>6.3 Independently Evaluated Results</h3>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Method</th>
+                <th>Churn F1</th>
+                <th>Adult F1</th>
+                <th>California R²</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>Real Data</td>
+                <td>0.7526 ± 0.0032</td>
+                <td>0.8143 ± 0.0002</td>
+                <td>0.8391 ± 0.0004</td>
+            </tr>
+            <tr>
+                <td>SMOTE</td>
+                <td>0.7523 ± 0.0044</td>
+                <td>0.7944 ± 0.0011</td>
+                <td>0.8279 ± 0.0013</td>
+            </tr>
+            <tr>
+                <td>TabDDPM</td>
+                <td>0.7480 ± 0.0034</td>
+                <td>0.7947 ± 0.0011</td>
+                <td>0.8233 ± 0.0006</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <p>
+        <small>
+            Values represent mean ± sample standard deviation.
+            Churn TabDDPM: 45 evaluations.
+            Adult and California TabDDPM: 15 evaluations each.
+            SMOTE: 15 evaluations per dataset.
+            Real-data baseline: 3 evaluations per dataset.
+        </small>
+    </p>
+
+    <h4>Additional Classification Metrics</h4>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Dataset</th>
+                <th>Method</th>
+                <th>Macro F1</th>
+                <th>Accuracy</th>
+                <th>ROC-AUC</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>Churn</td>
+                <td>Real</td>
+                <td>0.7526</td>
+                <td>0.8660</td>
+                <td>0.8628</td>
+            </tr>
+            <tr>
+                <td>Churn</td>
+                <td>SMOTE</td>
+                <td>0.7523</td>
+                <td>0.8612</td>
+                <td>0.8584</td>
+            </tr>
+            <tr>
+                <td>Churn</td>
+                <td>TabDDPM</td>
+                <td>0.7480</td>
+                <td>0.8598</td>
+                <td>0.8625</td>
+            </tr>
+            <tr>
+                <td>Adult</td>
+                <td>Real</td>
+                <td>0.8143</td>
+                <td>0.8740</td>
+                <td>0.9273</td>
+            </tr>
+            <tr>
+                <td>Adult</td>
+                <td>SMOTE</td>
+                <td>0.7944</td>
+                <td>0.8600</td>
+                <td>0.9121</td>
+            </tr>
+            <tr>
+                <td>Adult</td>
+                <td>TabDDPM</td>
+                <td>0.7947</td>
+                <td>0.8609</td>
+                <td>0.9149</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <h4>Additional Regression Metrics</h4>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Method</th>
+                <th>R²</th>
+                <th>RMSE</th>
+                <th>MAE</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>Real</td>
+                <td>0.8391</td>
+                <td>0.4581</td>
+                <td>0.3084</td>
+            </tr>
+            <tr>
+                <td>SMOTE</td>
+                <td>0.8279</td>
+                <td>0.4738</td>
+                <td>0.3199</td>
+            </tr>
+            <tr>
+                <td>TabDDPM</td>
+                <td>0.8233</td>
+                <td>0.4800</td>
+                <td>0.3229</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <h3>6.4 Full-Training DCR</h3>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Dataset</th>
+                <th>SMOTE</th>
+                <th>TabDDPM</th>
+                <th>TabDDPM / SMOTE</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>Churn</td>
+                <td>0.0828</td>
+                <td>0.1580</td>
+                <td>1.91×</td>
+            </tr>
+            <tr>
+                <td>Adult</td>
+                <td>0.0906</td>
+                <td>0.3151</td>
+                <td>3.48×</td>
+            </tr>
+            <tr>
+                <td>California Housing</td>
+                <td>0.0139</td>
+                <td>0.0312</td>
+                <td>2.24×</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <figure>
+        <img src="figures/02_full_training_dcr.png"
+             alt="Full-training DCR comparison">
+
+        <figcaption>
+            Figure 2. Mean Euclidean distance to the closest
+            training record.
+        </figcaption>
+    </figure>
+
+    <h3>6.5 Matched Training and Holdout DCR</h3>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Dataset</th>
+                <th>Method</th>
+                <th>Training DCR</th>
+                <th>Holdout DCR</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>Churn</td>
+                <td>SMOTE</td>
+                <td>0.2009</td>
+                <td>0.2617</td>
+            </tr>
+            <tr>
+                <td>Churn</td>
+                <td>TabDDPM</td>
+                <td>0.2381</td>
+                <td>0.2680</td>
+            </tr>
+            <tr>
+                <td>Adult</td>
+                <td>SMOTE</td>
+                <td>0.1323</td>
+                <td>0.1975</td>
+            </tr>
+            <tr>
+                <td>Adult</td>
+                <td>TabDDPM</td>
+                <td>0.3766</td>
+                <td>0.3889</td>
+            </tr>
+            <tr>
+                <td>California Housing</td>
+                <td>SMOTE</td>
+                <td>0.0297</td>
+                <td>0.0376</td>
+            </tr>
+            <tr>
+                <td>California Housing</td>
+                <td>TabDDPM</td>
+                <td>0.0400</td>
+                <td>0.0406</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <figure>
+        <img src="figures/03_matched_train_holdout_dcr.png"
+             alt="DCR with equal-sized reference sets">
+
+        <figcaption>
+            Figure 3. DCR with equal-sized training and holdout
+            reference sets.
+        </figcaption>
+    </figure>
+
+    <h3>6.6 Percentage of Records Closer to Training</h3>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Dataset</th>
+                <th>SMOTE</th>
+                <th>TabDDPM</th>
+                <th>Reduction (Percentage Points)</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>Churn</td>
+                <td>67.11%</td>
+                <td>59.38%</td>
+                <td>7.73</td>
+            </tr>
+            <tr>
+                <td>Adult</td>
+                <td>73.11%</td>
+                <td>51.33%</td>
+                <td>21.78</td>
+            </tr>
+            <tr>
+                <td>California Housing</td>
+                <td>65.90%</td>
+                <td>51.22%</td>
+                <td>14.68</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <figure>
+        <p class="equation">
+            P(DCR<sub>train</sub> &lt; DCR<sub>holdout</sub>)
+        </p>
+        <figcaption>
+            Empirical proportion calculated with approximate ties
+            excluded from the closer-to-training event.
+        </figcaption>
+    </figure>
+
+    <figure>
+        <img src="figures/04_closer_to_training.png"
+             alt="Records closer to training than holdout">
+
+        <figcaption>
+            Figure 4. Percentage of synthetic observations closer
+            to training than holdout references.
+            The dashed 50% line is a descriptive reference,
+            not a formal privacy guarantee.
+        </figcaption>
+    </figure>
+
+    <h4>Near-Exact Feature Matches</h4>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Dataset</th>
+                <th>SMOTE Match Rate</th>
+                <th>TabDDPM Match Rate</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>Churn</td>
+                <td>0%</td>
+                <td>0%</td>
+            </tr>
+            <tr>
+                <td>Adult</td>
+                <td>0.020926%</td>
+                <td>0.000093%</td>
+            </tr>
+            <tr>
+                <td>California Housing</td>
+                <td>0%</td>
+                <td>0%</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <p>
+        <small>
+            A near-exact match is defined using a full-training
+            feature-space distance below 10<sup>−10</sup>.
+            Target labels are excluded, and the result does not
+            establish whether complete original records were copied.
+        </small>
+    </p>
+
+    <h3>6.7 Independent Generator Variability</h3>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Churn Generator</th>
+                <th>Mean F1</th>
+                <th>Standard Deviation</th>
+                <th>Evaluations</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>Seed 0</td>
+                <td>0.747580</td>
+                <td>0.003313</td>
+                <td>15</td>
+            </tr>
+            <tr>
+                <td>Seed 1</td>
+                <td>0.748871</td>
+                <td>0.003767</td>
+                <td>15</td>
+            </tr>
+            <tr>
+                <td>Seed 2</td>
+                <td>0.747661</td>
+                <td>0.003011</td>
+                <td>15</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <p>
+        <strong>Between-generator standard deviation of mean F1:</strong>
+        0.000723
+    </p>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Generator</th>
+                <th>Within-Generator Sampling SD</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>Seed 0</td>
+                <td>0.002826</td>
+            </tr>
+            <tr>
+                <td>Seed 1</td>
+                <td>0.001763</td>
+            </tr>
+            <tr>
+                <td>Seed 2</td>
+                <td>0.002056</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <figure>
+        <img src="figures/05_churn_generator_variability.png"
+             alt="Independent generator and sampling variability">
+
+        <figcaption>
+            Figure 5. Churn macro F1 across three independent generators
+            and five sampling seeds.
+            Each point summarizes three downstream evaluation seeds.
+        </figcaption>
+    </figure>
+
+    <p>
+        <small>
+            The between-generator statistic uses three generator means.
+            Within-generator sampling variability uses five sampling-seed
+            means per generator. Sampling seed 0 and the remaining
+            sampling seeds used different hardware environments.
+        </small>
+    </p>
+
+    <h3>6.8 Adult Evaluator Comparison</h3>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Evaluator</th>
+                <th>Macro F1</th>
+                <th>Accuracy</th>
+                <th>ROC-AUC</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>CatBoost</td>
+                <td>0.7947</td>
+                <td>0.8609</td>
+                <td>0.9149</td>
+            </tr>
+            <tr>
+                <td>XGBoost</td>
+                <td>0.7963</td>
+                <td>0.8624</td>
+                <td>0.9142</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <figure>
+        <img src="figures/06_adult_evaluator_comparison.png"
+             alt="Adult CatBoost and XGBoost comparison">
+
+        <figcaption>
+            Figure 6. Downstream classifier comparison using
+            TabDDPM-generated Adult data.
+        </figcaption>
+    </figure>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Evaluator</th>
+                <th>Evaluations</th>
+                <th>Macro F1 SD</th>
+                <th>Accuracy SD</th>
+                <th>ROC-AUC SD</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>CatBoost</td>
+                <td>15</td>
+                <td>0.001073</td>
+                <td>0.000743</td>
+                <td>0.000262</td>
+            </tr>
+            <tr>
+                <td>XGBoost</td>
+                <td>15</td>
+                <td>0.000899</td>
+                <td>0.000591</td>
+                <td>0.000309</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <p>
+        <small>
+            Source: consolidated classification, regression,
+            privacy, generator variability, published benchmark
+            and Adult evaluator CSV files.
+        </small>
+    </p>
+
+    <h3>6.9 Experimental Evidence Summary</h3>
+
+<div class="table-wrapper">
+    <table>
+        <thead>
+            <tr>
+                <th>Evidence</th>
+                <th>Setup</th>
+                <th>Main Result</th>
+                <th>What It Supports</th>
+                <th>What It Does Not Establish</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>Replication of Predictive Utility</td>
+                <td>
+                    TabDDPM-generated data evaluated using
+                    CatBoost on real test sets across three datasets.
+                </td>
+                <td>
+                    Churn F1: 0.7480<br>
+                    Adult F1: 0.7947<br>
+                    California R²: 0.8233
+                </td>
+                <td>
+                    Synthetic data retains information useful
+                    for downstream classification and regression.
+                </td>
+                <td>
+                    Exact replication of the original tuned
+                    evaluation protocol or equivalent performance
+                    across all datasets.
+                </td>
+            </tr>
+
+            <tr>
+                <td>Baseline Comparison</td>
+                <td>
+                    Real data, SMOTE and TabDDPM evaluated using
+                    a common downstream protocol, with matched
+                    synthetic sample counts.
+                </td>
+                <td>
+                    TabDDPM achieves a higher primary metric
+                    on Adult, while SMOTE achieves higher
+                    means on Churn and California Housing.
+                </td>
+                <td>
+                    Competitive predictive utility relative
+                    to a simpler interpolation-based baseline.
+                </td>
+                <td>
+                    Consistent superiority over SMOTE or
+                    statistically significant differences.
+                </td>
+            </tr>
+
+            <tr>
+                <td>Full-Training DCR</td>
+                <td>
+                    Euclidean nearest-neighbor distance using
+                    training-fitted numerical scaling and
+                    categorical encoding.
+                </td>
+                <td>
+                    TabDDPM mean DCR relative to SMOTE:<br>
+                    Churn: 1.91×<br>
+                    Adult: 3.48×<br>
+                    California: 2.24×
+                </td>
+                <td>
+                    TabDDPM-generated records have greater
+                    average separation from real training
+                    observations in the selected feature space.
+                </td>
+                <td>
+                    Formal privacy guarantees, absence of
+                    memorization or preservation of all
+                    statistical properties.
+                </td>
+            </tr>
+
+            <tr>
+                <td>Matched Training and Holdout Analysis</td>
+                <td>
+                    Equal-sized training and holdout reference
+                    sets, with identical preprocessing and
+                    reference selection across methods.
+                </td>
+                <td>
+                    Records closer to training:<br>
+                    Churn: 59.38% vs 67.11%<br>
+                    Adult: 51.33% vs 73.11%<br>
+                    California: 51.22% vs 65.90%<br>
+                    (TabDDPM vs SMOTE)
+                </td>
+                <td>
+                    Lower observed preference for training
+                    records relative to SMOTE under the
+                    matched-reference protocol.
+                </td>
+                <td>
+                    Resistance to membership-inference attacks
+                    or independence from the chosen reference
+                    subset and distance metric.
+                </td>
+            </tr>
+
+            <tr>
+                <td>Near-Exact Feature Matches</td>
+                <td>
+                    Full-training DCR below 10<sup>−10</sup>
+                    in the transformed feature space,
+                    excluding target variables.
+                </td>
+                <td>
+                    Adult match rates:<br>
+                    TabDDPM: 0.000093%<br>
+                    SMOTE: 0.020926%<br>
+                    No near-exact matches observed for
+                    Churn or California Housing.
+                </td>
+                <td>
+                    Fewer observed near-exact feature matches
+                    for TabDDPM on Adult.
+                </td>
+                <td>
+                    Absence of sensitive information leakage
+                    or duplication of complete original records.
+                </td>
+            </tr>
+
+            <tr>
+                <td>Independent Generator Variability</td>
+                <td>
+                    Three independently trained Churn generators,
+                    five sampling seeds per generator and
+                    three downstream evaluation seeds per sample.
+                </td>
+                <td>
+                    Generator mean F1:<br>
+                    Seed 0: 0.747580<br>
+                    Seed 1: 0.748871<br>
+                    Seed 2: 0.747661<br>
+                    Between-generator SD: 0.000723
+                </td>
+                <td>
+                    Similar average predictive performance
+                    across the three trained Churn generators.
+                </td>
+                <td>
+                    General training stability across all
+                    datasets, architectures or initialization
+                    choices.
+                </td>
+            </tr>
+
+            <tr>
+                <td>Downstream Evaluator Comparison</td>
+                <td>
+                    CatBoost and XGBoost trained on
+                    TabDDPM-generated Adult data,
+                    with 15 evaluations per classifier.
+                </td>
+                <td>
+                    CatBoost F1: 0.7947<br>
+                    XGBoost F1: 0.7963<br>
+                    CatBoost AUC: 0.9149<br>
+                    XGBoost AUC: 0.9142
+                </td>
+                <td>
+                    Similar observed predictive utility
+                    across two tree-based classifiers.
+                </td>
+                <td>
+                    Equivalent performance across all
+                    downstream model families or tasks.
+                </td>
+            </tr>
+
+            <tr>
+                <td>Reproducibility Check</td>
+                <td>
+                    Execution of the figure-generation script
+                    using the consolidated experimental CSV files.
+                </td>
+                <td>
+                    All six figures successfully regenerated
+                    in PNG and PDF formats.
+                </td>
+                <td>
+                    Reproducibility of the reported visual
+                    outputs from the saved experimental results.
+                </td>
+                <td>
+                    Complete end-to-end reproducibility of
+                    generator training and synthetic sampling
+                    in a fresh environment.
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</div>
+
+<p>
+    <small>
+        All experimental results summarized above are based on
+        Sections 6.1–6.8 and the reproducibility check documented
+        in Section 5.10.
+    </small>
+</p>
+
+</section>
+
+
+<section id="conclusion">
+
+    <h2>7. Conclusion</h2>
+
+    <h3>7.1 Summary of Experimental Evidence</h3>
+
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>Aspect</th>
+                    <th>Observed Outcome</th>
+                    <th>Supporting Evidence</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>Mixed-Type Feature Handling</td>
+                    <td class="positive">Successful generation</td>
+                    <td>Numerical and categorical synthetic observations generated for Churn and Adult.</td>
+                </tr>
+                <tr>
+                    <td>Churn Replication</td>
+                    <td class="neutral">Below published benchmark</td>
+                    <td>Published: 0.7548; reproduced: 0.7480</td>
+                </tr>
+                <tr>
+                    <td>Adult Replication</td>
+                    <td class="positive">Close numerical agreement</td>
+                    <td>Published: 0.7951; reproduced: 0.7947</td>
+                </tr>
+                <tr>
+                    <td>California Housing Replication</td>
+                    <td class="neutral">Below published benchmark</td>
+                    <td>Published: 0.8362; reproduced: 0.8233</td>
+                </tr>
+                <tr>
+                    <td>Utility Compared With SMOTE</td>
+                    <td class="neutral">Mixed results</td>
+                    <td>Higher TabDDPM mean on Adult; higher SMOTE means on Churn and California Housing.</td>
+                </tr>
+                <tr>
+                    <td>Generator Stability</td>
+                    <td class="positive">Similar observed generator means</td>
+                    <td>Between-generator F1 SD: 0.000723 across three Churn generators.</td>
+                </tr>
+                <tr>
+                    <td>Record Proximity</td>
+                    <td class="positive">Higher DCR than SMOTE</td>
+                    <td>DCR ratios: 1.91×, 3.48× and 2.24×.</td>
+                </tr>
+                <tr>
+                    <td>Matched Training and Holdout</td>
+                    <td class="positive">Lower training proximity rate</td>
+                    <td>TabDDPM rates of 59.38%, 51.33% and 51.22%.</td>
+                </tr>
+                <tr>
+                    <td>Formal Privacy Guarantees</td>
+                    <td class="negative">Not established</td>
+                    <td>DCR-based analysis only; no formal privacy certification or membership-inference experiment.</td>
+                </tr>
+                <tr>
+                    <td>Computational Efficiency</td>
+                    <td class="neutral">No controlled runtime comparison</td>
+                    <td>30,000 training steps and iterative reverse diffusion; multiple hardware environments.</td>
+                </tr>
+                <tr>
+                    <td>Reproducibility</td>
+                    <td class="neutral">Partial end-to-end reproducibility</td>
+                    <td>Evaluation code, configurations, results and plots available; full rerun artifacts required separately.</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <h3>7.2 Overall Experimental Findings</h3>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Research Question</th>
+                <th>Measured Evidence</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>How close are the reproduced utility results?</td>
+                <td>Absolute differences from the published TabDDPM scores: 0.0068, 0.0004 and 0.0129.</td>
+            </tr>
+            <tr>
+                <td>Does TabDDPM consistently achieve higher utility than SMOTE?</td>
+                <td>Higher primary utility metric on one of the three independently evaluated datasets.</td>
+            </tr>
+            <tr>
+                <td>How much does Churn generator initialization vary?</td>
+                <td>Three generator means between 0.747580 and 0.748871.</td>
+            </tr>
+            <tr>
+                <td>How close are synthetic records to training observations?</td>
+                <td>Higher mean full-training DCR for TabDDPM on all three datasets.</td>
+            </tr>
+            <tr>
+                <td>Does TabDDPM show lower training-reference proximity than SMOTE?</td>
+                <td>Lower closer-to-training percentage on all three datasets.</td>
+            </tr>
+            <tr>
+                <td>Are the Adult results consistent across evaluators?</td>
+                <td>CatBoost AUC of 0.9149 and XGBoost AUC of 0.9142.</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <h3>7.3 Remaining Experimental Limitations</h3>
+
+    <ul>
+        <li>Fixed downstream hyperparameters rather than the original tuned protocol.</li>
+        <li>No independent TVAE or CTAB-GAN+ training.</li>
+        <li>Only one independent generator for Adult and California Housing.</li>
+        <li>Three independent Churn generators, limiting inference about training variability.</li>
+        <li>Different hardware environments used during training and sampling.</li>
+        <li>One fixed matched-reference selection per dataset.</li>
+        <li>No formal privacy guarantee or membership-inference attack evaluation.</li>
+        <li>No controlled runtime or resource-efficiency comparison across all methods.</li>
+        <li>No independent evaluation of News or Diabetes.</li>
+        <li>Incomplete standalone training and sampling package.</li>
+    </ul>
+
+</section>
+
+
+<section id="references">
+
+    <h2>8. References</h2>
+
+    <ol>
+        <li id="ref-tabddpm">
+            Kotelnikov, A., Baranchuk, D., Rubachev, I.,
+            and Babenko, A. (2023).
+            <em>TabDDPM: Modelling Tabular Data with Diffusion Models.</em>
+            Proceedings of the 40th International Conference on
+            Machine Learning.
+            <a href="https://proceedings.mlr.press/v202/kotelnikov23a.html"
+               target="_blank" rel="noopener noreferrer">
+                Paper
+            </a>
+        </li>
+
+        <li id="ref-ctgan">
+            Xu, L., Skoularidou, M., Cuesta-Infante, A.,
+            and Veeramachaneni, K. (2019).
+            <em>Modeling Tabular Data using Conditional GAN.</em>
+            Advances in Neural Information Processing Systems.
+            <a href="https://arxiv.org/abs/1907.00503"
+               target="_blank" rel="noopener noreferrer">
+                Paper
+            </a>
+        </li>
+
+        <li id="ref-ctabgan">
+            Zhao, Z., Kunar, A., Birke, R.,
+            and Chen, L. Y. (2022).
+            <em>CTAB-GAN+: Enhancing Tabular Data Synthesis.</em>
+            arXiv preprint.
+            <a href="https://arxiv.org/abs/2204.00401"
+               target="_blank" rel="noopener noreferrer">
+                Paper
+            </a>
+        </li>
+
+        <li id="ref-codi">
+            Lee, C., Kim, J., and Park, N. (2023).
+            <em>CoDi: Co-evolving Contrastive Diffusion Models
+            for Mixed-type Tabular Synthesis.</em>
+            Proceedings of the 40th International Conference
+            on Machine Learning.
+            <a href="https://proceedings.mlr.press/v202/lee23i.html"
+               target="_blank" rel="noopener noreferrer">
+                Paper
+            </a>
+        </li>
+
+        <li id="ref-tabsyn">
+            Zhang, H., Zhang, J., Srinivasan, B.,
+            Shen, Z., Qin, X., Faloutsos, C.,
+            Rangwala, H., and Karypis, G. (2024).
+            <em>Mixed-Type Tabular Data Synthesis with
+            Score-based Diffusion in Latent Space.</em>
+            International Conference on Learning Representations.
+            <a href="https://arxiv.org/abs/2310.09656"
+               target="_blank" rel="noopener noreferrer">
+                Paper
+            </a>
+        </li>
+
+        <li id="ref-tabdiff">
+            Shi, J., Xu, M., Hua, H., Zhang, H.,
+            Ermon, S., and Leskovec, J. (2025).
+            <em>TabDiff: A Mixed-type Diffusion Model for
+            Tabular Data Generation.</em>
+            International Conference on Learning Representations.
+            <a href="https://arxiv.org/abs/2410.20626"
+               target="_blank" rel="noopener noreferrer">
+                Paper
+            </a>
+        </li>
+
+        <li id="ref-smote">
+            Chawla, N. V., Bowyer, K. W., Hall, L. O.,
+            and Kegelmeyer, W. P. (2002).
+            <em>SMOTE: Synthetic Minority Over-sampling Technique.</em>
+            Journal of Artificial Intelligence Research, 16, 321–357.
+        </li>
+
+        <li id="ref-repository">
+            Original TabDDPM implementation and published benchmarks.
+            <a href="https://github.com/yandex-research/tab-ddpm"
+               target="_blank" rel="noopener noreferrer">
+                GitHub Repository
+            </a>
+        </li>
+    </ol>
+
+</section>
+
+
+<section id="appendix">
+
+    <h2>Appendix</h2>
+
+    <h3>A. Experimental Summary</h3>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Experiment</th>
+                <th>Number Completed</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>Classification utility evaluations</td>
+                <td>96</td>
+            </tr>
+            <tr>
+                <td>Regression utility evaluations</td>
+                <td>33</td>
+            </tr>
+            <tr>
+                <td>Adult XGBoost evaluations</td>
+                <td>15</td>
+            </tr>
+            <tr>
+                <td><strong>Total utility evaluations</strong></td>
+                <td><strong>144</strong></td>
+            </tr>
+            <tr>
+                <td>DCR analyses</td>
+                <td>40</td>
+            </tr>
+            <tr>
+                <td>Independent TabDDPM generators</td>
+                <td>5</td>
+            </tr>
+            <tr>
+                <td>Published benchmark entries</td>
+                <td>15</td>
+            </tr>
+            <tr>
+                <td>Final figures</td>
+                <td>6</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <h3>B. Implementation Files</h3>
+
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>Script</th>
+                    <th>Function</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><code>local_churn_full_utility.py</code></td>
+                    <td>Churn utility evaluation</td>
+                </tr>
+                <tr>
+                    <td><code>local_churn_full_privacy.py</code></td>
+                    <td>Churn privacy evaluation</td>
+                </tr>
+                <tr>
+                    <td><code>local_adult_tabddpm_utility.py</code></td>
+                    <td>Adult utility evaluation</td>
+                </tr>
+                <tr>
+                    <td><code>local_adult_tabddpm_privacy.py</code></td>
+                    <td>Adult privacy evaluation</td>
+                </tr>
+                <tr>
+                    <td><code>local_adult_xgboost.py</code></td>
+                    <td>Adult XGBoost evaluation</td>
+                </tr>
+                <tr>
+                    <td><code>local_california_utility.py</code></td>
+                    <td>California Housing utility evaluation</td>
+                </tr>
+                <tr>
+                    <td><code>local_california_smote.py</code></td>
+                    <td>California Housing SMOTE baseline</td>
+                </tr>
+                <tr>
+                    <td><code>local_california_privacy.py</code></td>
+                    <td>California Housing privacy evaluation</td>
+                </tr>
+                <tr>
+                    <td><code>local_real_baselines.py</code></td>
+                    <td>Classification real-data baselines</td>
+                </tr>
+                <tr>
+                    <td><code>local_smote.py</code></td>
+                    <td>Classification SMOTE baselines</td>
+                </tr>
+                <tr>
+                    <td><code>local_smote_privacy.py</code></td>
+                    <td>Classification SMOTE privacy analysis</td>
+                </tr>
+                <tr>
+                    <td><code>local_final_results.py</code></td>
+                    <td>Results consolidation</td>
+                </tr>
+                <tr>
+                    <td><code>local_final_plots.py</code></td>
+                    <td>Final figure generation</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <h3>C. Configuration Files</h3>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Configuration</th>
+                <th>Dataset</th>
+                <th>Generator Seed</th>
+                <th>Device</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>churn_train_seed_0.toml</td>
+                <td>Churn</td>
+                <td>0</td>
+                <td>CUDA</td>
+            </tr>
+            <tr>
+                <td>churn_corrected_seed_1.toml</td>
+                <td>Churn</td>
+                <td>1</td>
+                <td>CUDA</td>
+            </tr>
+            <tr>
+                <td>churn_corrected_seed_2.toml</td>
+                <td>Churn</td>
+                <td>2</td>
+                <td>CUDA</td>
+            </tr>
+            <tr>
+                <td>adult_mps_train_seed_0.toml</td>
+                <td>Adult</td>
+                <td>0</td>
+                <td>MPS</td>
+            </tr>
+            <tr>
+                <td>california_mps_train_seed_0.toml</td>
+                <td>California Housing</td>
+                <td>0</td>
+                <td>MPS</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <h3>D. Consolidated Result Files</h3>
+
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>File</th>
+                    <th>Contents</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>classification_all_runs.csv</td>
+                    <td>96 classification utility evaluations</td>
+                </tr>
+                <tr>
+                    <td>classification_summary.csv</td>
+                    <td>Classification metric means and standard deviations</td>
+                </tr>
+                <tr>
+                    <td>regression_all_runs.csv</td>
+                    <td>33 regression utility evaluations</td>
+                </tr>
+                <tr>
+                    <td>regression_summary.csv</td>
+                    <td>Regression metric means and standard deviations</td>
+                </tr>
+                <tr>
+                    <td>adult_xgboost_all_runs.csv</td>
+                    <td>15 Adult XGBoost evaluations</td>
+                </tr>
+                <tr>
+                    <td>adult_evaluator_comparison.csv</td>
+                    <td>CatBoost and XGBoost comparison</td>
+                </tr>
+                <tr>
+                    <td>privacy_all_runs.csv</td>
+                    <td>40 record proximity analyses</td>
+                </tr>
+                <tr>
+                    <td>privacy_summary.csv</td>
+                    <td>Aggregated privacy and proximity metrics</td>
+                </tr>
+                <tr>
+                    <td>churn_generator_summary.csv</td>
+                    <td>Independent Churn generator summaries</td>
+                </tr>
+                <tr>
+                    <td>churn_sampling_means.csv</td>
+                    <td>Sampling-seed means within each Churn generator</td>
+                </tr>
+                <tr>
+                    <td>churn_between_generator_sd.csv</td>
+                    <td>Between-generator standard deviations</td>
+                </tr>
+                <tr>
+                    <td>churn_within_generator_sampling_sd.csv</td>
+                    <td>Within-generator sampling standard deviations</td>
+                </tr>
+                <tr>
+                    <td>published_benchmarks.csv</td>
+                    <td>15 published benchmark entries</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <h3>E. Figure Regeneration</h3>
+
+    <pre><code>git clone https://github.com/Nehabk8/TabDDPM-Utility-Privacy-Analysis.git
+
+cd TabDDPM-Utility-Privacy-Analysis
+
+python3 -m venv .venv
+
+source .venv/bin/activate
+
+python -m pip install numpy pandas matplotlib
+
+python code/local_final_plots.py</code></pre>
+
+    <p>
+        The plotting script reads the consolidated CSV files and
+        generates six figures in PNG and PDF formats.
+        GPU access and generator training are not required for this step.
+    </p>
+
+    <p>
+        <small>
+            Repository authorization is required while the repository
+            remains private. The commands above are for figure regeneration
+            only. The clean virtual-environment installation has not been
+            independently verified.
+        </small>
+    </p>
+
+    <h3>F. Full Experimental Dependencies</h3>
+
+    <pre>
+Repository root/
+├── code/
+├── configs/
+├── final_results/
+├── data/
+│   ├── churn2/
+│   ├── adult/
+│   └── california/
+└── tabddpm_results/
+    </pre>
+
+    <ul>
+        <li>The original datasets and intermediate experimental artifacts are retained separately.</li>
+        <li>The saved configurations contain machine-specific paths that require adjustment before reuse.</li>
+        <li>The requirements file is an environment snapshot, not a verified clean-install specification.</li>
+        <li>The original implementation commit and compatibility patch are included in the technical package.</li>
+        <li>Complete training and sampling terminal commands are not included.</li>
+        <li>Full execution requires the necessary datasets, synthetic samples, intermediate results and appropriate dependencies.</li>
+    </ul>
+
+    <h3>G. LLM Assistance Record</h3>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Activity</th>
+                <th>Assistance Used</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>Environment setup</td>
+                <td>Dependency troubleshooting and compatibility assistance</td>
+            </tr>
+            <tr>
+                <td>Experimental implementation</td>
+                <td>Python scripting and debugging</td>
+            </tr>
+            <tr>
+                <td>Evaluation</td>
+                <td>Utility and proximity calculation assistance</td>
+            </tr>
+            <tr>
+                <td>Results consolidation</td>
+                <td>Aggregation of experimental CSV files</td>
+            </tr>
+            <tr>
+                <td>Visualization</td>
+                <td>Plotting code and graph formatting</td>
+            </tr>
+            <tr>
+                <td>Documentation and report preparation</td>
+                <td>Technical notes, comparison material, HTML structure, factual tables, equations and formatting assistance</td>
+            </tr>
+        </tbody>
+    </table>
+
+</section>
+
+</main>
+
+</body>
+</html>
